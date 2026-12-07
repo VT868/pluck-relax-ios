@@ -1,0 +1,116 @@
+name: iOS build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: "Upload to TestFlight"
+        type: boolean
+        default: false
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 45
+    env:
+      # Key ID và Issuer ID chỉ là mã định danh, không phải bí mật. Khóa riêng nằm trong secret ASC_KEY_P8.
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      HAS_SIGNING_KEY: ${{ secrets.ASC_KEY_P8 != '' && secrets.ASC_KEY_ID != '' && secrets.ASC_ISSUER_ID != '' }}
+      DO_UPLOAD: ${{ github.event_name == 'workflow_dispatch' && inputs.upload }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select newest Xcode 26
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)
+          echo "Using $XCODE"
+          sudo xcode-select -s "$XCODE/Contents/Developer"
+          xcodebuild -version
+
+      - name: Generate project and check it matches the repo
+        run: |
+          python3 ci/make_xcodeproj.py
+          git diff --exit-code -- PluckRelax.xcodeproj Game/Info.plist
+          echo "BUILD_NUMBER=$(cat ci/build-number)" >> "$GITHUB_ENV"
+
+      - name: Compile check (simulator, unsigned)
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project PluckRelax.xcodeproj -scheme PluckRelax -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee build.log | grep -E "error:|warning: .*deprecated|BUILD (SUCCEEDED|FAILED)" || true
+          grep -q "BUILD SUCCEEDED" build.log
+
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
+          if-no-files-found: ignore
+
+      - name: Archive (unsigned)
+        if: env.HAS_SIGNING_KEY == 'true' && env.DO_UPLOAD == 'true'
+        run: |
+          set -o pipefail
+          xcodebuild archive \
+            -project PluckRelax.xcodeproj -scheme PluckRelax -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/PluckRelax.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee archive.log | grep -E "error:|ARCHIVE (SUCCEEDED|FAILED)" || true
+          grep -q "ARCHIVE SUCCEEDED" archive.log
+
+      - name: Sign with cloud-managed certificate and upload to TestFlight
+        if: env.HAS_SIGNING_KEY == 'true' && env.DO_UPLOAD == 'true'
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          set -o pipefail
+          KEY_PATH="$RUNNER_TEMP/AuthKey_${ASC_KEY_ID}.p8"
+          KEY_PATH="$KEY_PATH" python3 - <<'PY'
+          import os, re
+          raw = os.environ["ASC_KEY_P8"]
+          body = re.sub(r"-----(BEGIN|END) PRIVATE KEY-----", "", raw)
+          body = re.sub(r"[^A-Za-z0-9+/=]", "", body)
+          lines = [body[i:i + 64] for i in range(0, len(body), 64)]
+          with open(os.environ["KEY_PATH"], "w") as f:
+              f.write("-----BEGIN PRIVATE KEY-----\n" + "\n".join(lines) + "\n-----END PRIVATE KEY-----\n")
+          print(f"key check: base64_length={len(body)} (expected about 184)")
+          PY
+          chmod 600 "$KEY_PATH"
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/PluckRelax.xcarchive" \
+            -exportOptionsPlist ci/ExportOptions.plist \
+            -exportPath "$RUNNER_TEMP/export" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$KEY_PATH" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" 2>&1 | tee export.log
+          rm -f "$KEY_PATH"
+
+      - name: Upload archive logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-logs
+          path: |
+            archive.log
+            export.log
+          if-no-files-found: ignore
+
+      - name: Summary
+        if: success()
+        run: |
+          {
+            echo "### Pluck & Relax 1.0.0 ($BUILD_NUMBER)"
+            echo "- Commit: \`$GITHUB_SHA\`"
+            if [ "$HAS_SIGNING_KEY" = "true" ] && [ "$DO_UPLOAD" = "true" ]; then echo "- Uploaded to App Store Connect (TestFlight)"; else echo "- Compile check only"; fi
+          } >> "$GITHUB_STEP_SUMMARY"
