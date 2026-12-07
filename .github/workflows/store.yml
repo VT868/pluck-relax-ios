@@ -4,6 +4,11 @@ name: App Store listing
 # Không tải bản build và không nộp duyệt.
 on:
   workflow_dispatch:
+    inputs:
+      metadata:
+        description: "Also upload text metadata (needs App Review contact info saved in App Store Connect first)"
+        type: boolean
+        default: false
 
 jobs:
   deliver:
@@ -40,6 +45,7 @@ jobs:
             --screenshots_path fastlane/screenshots \
             --metadata_path fastlane/metadata \
             --skip_binary_upload true \
+            --skip_metadata ${{ inputs.metadata && 'false' || 'true' }} \
             --overwrite_screenshots true \
             --precheck_include_in_app_purchases false \
             --run_precheck_before_submit false \
