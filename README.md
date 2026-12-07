@@ -10,4 +10,4 @@ Game mô phỏng nhổ lông giải toả căng thẳng cho iPhone và iPad.
 - `store/store-listing.md` – nội dung trang App Store.
 
 ## Secrets cần có trong repo
-`ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` (khoá API App Store Connect). Không commit khoá vào repo.
+`ASC_KEY_P8` (khoá riêng của API App Store Connect). Key ID và Issuer ID có sẵn mặc định trong workflow, có thể ghi đè bằng secret `ASC_KEY_ID`, `ASC_ISSUER_ID`. Không commit khoá vào repo.

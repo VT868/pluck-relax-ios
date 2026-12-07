@@ -20,9 +20,9 @@ jobs:
     timeout-minutes: 45
     env:
       # Key ID và Issuer ID chỉ là mã định danh, không phải bí mật. Khóa riêng nằm trong secret ASC_KEY_P8.
-      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-      HAS_SIGNING_KEY: ${{ secrets.ASC_KEY_P8 != '' && secrets.ASC_KEY_ID != '' && secrets.ASC_ISSUER_ID != '' }}
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID || '7WX2VT8G6V' }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID || 'af763d35-12d9-486b-b9f2-36d45e20a4e8' }}
+      HAS_SIGNING_KEY: ${{ secrets.ASC_KEY_P8 != '' }}
       DO_UPLOAD: ${{ github.event_name == 'workflow_dispatch' && inputs.upload }}
     steps:
       - uses: actions/checkout@v4
