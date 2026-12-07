@@ -1,4 +1,4 @@
-# Pluck & Relax – nội dung trang App Store (bản nháp chờ duyệt tên)
+# Pluck & Relax – nội dung trang App Store
 
 ## Thông tin chung
 | Mục | Giá trị |
@@ -12,7 +12,9 @@
 | Giá | Miễn phí, không quảng cáo, không mua trong app (bản 1.0) |
 | App Privacy | Data Not Collected |
 | Mã hóa | ITSAppUsesNonExemptEncryption = NO |
-| Support URL / Privacy Policy URL | CHƯA CÓ – cần tên miền hoặc trang GitHub Pages riêng và email hỗ trợ |
+| Support URL | https://vt868.github.io/pluck-relax-support/support.html |
+| Privacy Policy URL | https://vt868.github.io/pluck-relax-support/privacy.html |
+| Marketing URL | https://vt868.github.io/pluck-relax-support/ |
 | Độ tuổi | Khai trung thực trong bảng câu hỏi (có hình ảnh cơ thể kiểu hoạt hình: lông, nước mũi) |
 
 ## English (U.S.)
